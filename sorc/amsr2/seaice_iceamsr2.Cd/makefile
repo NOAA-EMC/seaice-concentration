@@ -9,6 +9,6 @@ CFLAGS = 	-O2 -DLINUX -std=c89 -pg
 
 OBJS = seaice_iceamsr2.o
 
-seaice_iceamsr2 :  $(OBJS)
+seaice_iceamsr2 :  $(OBJS) amsr2_team2.C
 	$(CPPLD) $(CPPLDFLAGS) $(OBJS) -o $(@) $(MMAB_LIBF4) 
 

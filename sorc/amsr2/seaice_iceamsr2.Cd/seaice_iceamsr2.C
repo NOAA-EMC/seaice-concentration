@@ -8,7 +8,8 @@
 using namespace std;
 
 #include "ncepgrids.h"
-#include "amsr2.h"
+#include "amsr3.h"
+#define AMSR_CHANS 17
 
 bool hfok(amsr2_hrpt &hr) ;
 bool lfok(amsr2_lrpt &lr) ;
@@ -52,7 +53,7 @@ amsr2_hr_accum::amsr2_hr_accum() {
 class amsr2_lr_accum {
   public :
     int count;
-    amsr2_base lr[12];
+    amsr2_base lr[AMSR_CHANS];
   public :
     amsr2_lr_accum(void);
 };
@@ -70,7 +71,7 @@ void lravg(grid2<amsr2_lr_accum> &nh_lr_accum);
 int main(int argc, char *argv[]) {
 // Reading through file:
   amsr2head head;
-  amsr2_spot s[12];
+  amsr2_spot s[AMSR_CHANS];
   amsr2_hrpt hr;
   amsr2_lrpt lr;
 
@@ -135,7 +136,7 @@ int main(int argc, char *argv[]) {
 
 // parcel out to high res or low res (observations) grids /////////////////
     loc.j = -1; loc.i = -1;
-    if (nobs == 12) { // low resolution spots
+    if (nobs == AMSR_CHANS) { // low resolution spots
       nlow += 1;
       lr.head = head;
       for (i = 0; i < nobs; i++) { lr.obs[i] = s[i]; }
@@ -197,12 +198,15 @@ int main(int argc, char *argv[]) {
 // Now sweep the grid and wherever there are valid obs, compute ice concentration:
   for (loc.j = 0; loc.j < ngrid.ypoints(); loc.j++) {
   for (loc.i = 0; loc.i < ngrid.xpoints(); loc.i++) {
+     //debug: printf("land %d %d  %f %f\n",loc.i, loc.j, nh_lr_accum[loc].lr[AMSR2_T19V].spot.alfr, nh_hr_accum[loc].hr[AMSR2_T89V].spot.alfr );
      if (nh_hr_accum[loc].count == 0 || nh_lr_accum[loc].count == 0) {
+       //debug: printf("zero count %d %d  %d %d\n",loc.i, loc.j, (int) nh_hr_accum[loc].count,  (int) nh_lr_accum[loc].count);
        ngrid[loc] = NO_DATA;
      }
-     else if (nh_lr_accum[loc].lr[AMSR2_T19V].spot.alfr == 0 &&
-              nh_hr_accum[loc].hr[AMSR2_T89V].spot.alfr == 0    ) {
-       // land = 0, pure ocean = 1, some gradiations in between
+     // AMSR3 reverses sense of land
+     // amsr2: land = 0, pure ocean = 1, some gradiations in between
+     else if (nh_lr_accum[loc].lr[AMSR2_T19V].spot.alfr == 1 &&
+              nh_hr_accum[loc].hr[AMSR2_T89V].spot.alfr == 1    ) {
        ngrid[loc] = LAND;
      }
      else {
@@ -221,6 +225,7 @@ int main(int argc, char *argv[]) {
                            nh_lr_accum[loc].lr[AMSR2_T37H].spot.tmbr, 
                            nh_hr_accum[loc].hr[AMSR2_T89V].spot.tmbr, 
                            nh_hr_accum[loc].hr[AMSR2_T89H].spot.tmbr, arctic, (float) ll.lat);
+       //debug: printf("for team2 %d %d  %d %d  %f\n",loc.i, loc.j, (int) nh_hr_accum[loc].count,  (int) nh_lr_accum[loc].count, ngrid[loc]);
      }
   }
   }
@@ -231,8 +236,8 @@ int main(int argc, char *argv[]) {
      if (sh_hr_accum[loc].count == 0 || sh_lr_accum[loc].count == 0) {
        sgrid[loc] = NO_DATA;
      }
-     else if (sh_lr_accum[loc].lr[AMSR2_T19V].spot.alfr == 0 &&
-              sh_hr_accum[loc].hr[AMSR2_T89V].spot.alfr == 0    ) {
+     else if (sh_lr_accum[loc].lr[AMSR2_T19V].spot.alfr == 1 &&
+              sh_hr_accum[loc].hr[AMSR2_T89V].spot.alfr == 1    ) {
        // land = 0, pure ocean = 1, some gradiations in between
        sgrid[loc] = LAND;
      }
@@ -251,7 +256,7 @@ int main(int argc, char *argv[]) {
                            sh_lr_accum[loc].lr[AMSR2_T37V].spot.tmbr, 
                            sh_lr_accum[loc].lr[AMSR2_T37H].spot.tmbr, 
                            sh_hr_accum[loc].hr[AMSR2_T89V].spot.tmbr, 
-                           sh_hr_accum[loc].hr[AMSR2_T89H].spot.tmbr, arctic, (float) ll.lat);
+                           sh_hr_accum[loc].hr[AMSR2_T89H].spot.tmbr, antarctic, (float) ll.lat);
      }
   }
   }
@@ -280,6 +285,7 @@ int main(int argc, char *argv[]) {
   fout = fopen(argv[6],"w");
   ngridchar.binout(fout);
   fclose(fout);
+  //debug: printf("ngrid %d %d \n",ngridchar.gridmax(), ngridchar.gridmin() );
   sprintf(fname, "n.xpm");
   ngrid.xpm(fname,7,gg);
   
@@ -295,6 +301,7 @@ int main(int argc, char *argv[]) {
   fout = fopen(argv[7],"w");
   conv(sgrid, sgridchar);
   sgridchar.binout(fout);
+  //debug: printf("sgrid %f %f %f\n",sgrid.gridmax(), sgrid.gridmin(), sgrid.average() );
   fclose(fout);
   sprintf(fname,"s.xpm");
   sgrid.xpm(fname,7,gg);
@@ -313,11 +320,15 @@ bool hfok(amsr2_hrpt &hr) {
 bool lfok(amsr2_lrpt &lr) {
   bool tmp = true;
 // range test
-  for (int i = 0; i < 12; i++) {
-    if (lr.obs[i].tmbr > 285.) tmp = false;
+  for (int i = 0; i < 14; i++) { // fix at 14 to avoid the 3 very high frequency obs 
+    if (lr.obs[i].tmbr > 285.) {
+      tmp = false;
+      //debug: printf("too hot %d %f\n",i, lr.obs[i].tmbr );
+    }
+
   }
 // polarization test
-  for (int i = 0; i < 12; i+= 2) {
+  for (int i = 0; i < 14; i+= 2) { // fix at 14 to avoid the 3 very high frequency obs that are V only
     if (lr.obs[i].tmbr > lr.obs[i+1].tmbr ) tmp = false;
   }
 
@@ -336,7 +347,7 @@ void hradd(grid2<amsr2_hr_accum> &nh_hr_accum, ijpt loc, amsr2_hrpt &hr) {
 }
 void lradd(grid2<amsr2_lr_accum> &nh_lr_accum, ijpt loc, amsr2_lrpt &lr) {
   nh_lr_accum[loc].count += 1;
-  for (int i = 0; i < 12; i++) {
+  for (int i = 0; i < AMSR_CHANS; i++) {
     nh_lr_accum[loc].lr[i].spot.sccf += lr.obs[i].sccf;
     nh_lr_accum[loc].lr[i].spot.alfr += lr.obs[i].alfr;
     nh_lr_accum[loc].lr[i].spot.anpo += lr.obs[i].anpo;
@@ -367,7 +378,7 @@ void lravg(grid2<amsr2_lr_accum> &nh_lr_accum) {
   for (loc.j = 0; loc.j < nh_lr_accum.ypoints(); loc.j++) {
   for (loc.i = 0; loc.i < nh_lr_accum.xpoints(); loc.i++) {
     if (nh_lr_accum[loc].count != 0) {
-      for (int i = 0; i < 12; i++) {
+      for (int i = 0; i < AMSR_CHANS; i++) {
         nh_lr_accum[loc].lr[i].spot.sccf /= nh_lr_accum[loc].count ;
         nh_lr_accum[loc].lr[i].spot.alfr /= nh_lr_accum[loc].count ;
         nh_lr_accum[loc].lr[i].spot.anpo /= nh_lr_accum[loc].count ;

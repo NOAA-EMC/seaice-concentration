@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include "amsr2.h"
+#include "amsr3.h"
 #include "f2c_files.h"
 
 

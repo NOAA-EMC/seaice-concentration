@@ -1,5 +1,5 @@
 #ifndef ICEAMSR
-  #include "amsrice.h"
+  #include "amsr3ice.h"
 #endif
 
 #define CASTART 49
@@ -201,7 +201,7 @@ float nasa_team2(float h6p9, float v6p9, float h7p3, float v7p3, float h11, floa
 
     double h6p9i, v6p9i, h7p3i, v7p3i, h11i, v11i;
     double v19i,h19i,v24i,v37i,h37i,v89i,h89i;
-    double pr19,pr89,gr3719,gr8919v,gr8919h;
+    double pr19,pr89,gr3719, gr2419, gr8919v,gr8919h;
     double pr19r,pr89r,dgr;
     double dpr19,dpr89,ddgr;
     float icecon = BAD_DATA;
@@ -217,10 +217,14 @@ float nasa_team2(float h6p9, float v6p9, float h7p3, float v7p3, float h11, floa
 //can be used.
 //    float x = 999, y=999;
 
+
+    //debug: printf("entered team2 v19 v89 %.2f %.2f %.2f %.2f %.2f %.2f %.2f\n",v19, h19, v24, v37, h37, v89, h89); fflush(stdout);
+
     sinphi19=sin(tab.phi19);
     sinphi89=sin(tab.phi89);
     cosphi19=cos(tab.phi19);
     cosphi89=cos(tab.phi89);
+
 
     if ((v19 > 50.)&&(v89 > 50.) ) {
       #ifdef TESTER
@@ -251,6 +255,7 @@ float nasa_team2(float h6p9, float v6p9, float h7p3, float v7p3, float h11, floa
         amsr2_regress_to_amsre(v19i, h19i, v24i, v37i, h37i, v89i, h89i, lat);
 
         gr3719=(v37i-v19i)/(v37i+v19i);
+	gr2419=(v24i-v19i)/(v24i+v19i);
 
 // NOTE: in older (pre-2017) code, only the 24ghz filter is used ... 
 //      why? ... other is commented out
@@ -258,8 +263,10 @@ float nasa_team2(float h6p9, float v6p9, float h7p3, float v7p3, float h11, floa
 //2017        if ( notbogus(h6p9i, v6p9i, h7p3i, v7p3i, h11i, v11i, h19i) &&
 //2017            (weather(v19i, h19i, v24i, v37i, h37i, v89i, h89i) != WEATHER) ) {
 // New (7/2025) filter using low frequency from ML decision tree
-        if (lfweather(h6p9i, v6p9i, h7p3i, v7p3i, h11i, v11i) != 0 &&
-            lfweather(h6p9i, v6p9i, h7p3i, v7p3i, h11i, v11i) != WEATHER) {
+        //if (lfweather(h6p9i, v6p9i, h7p3i, v7p3i, h11i, v11i) != 0 &&
+        //    lfweather(h6p9i, v6p9i, h7p3i, v7p3i, h11i, v11i) != WEATHER) {
+        if ( (gr3719 < 0.050 || (gr3719 < 0.057 && lat < 0) ) &&
+             gr2419 < 0.045 ) {
 
         /*** if passed the weather filters ***/
           pr19=(v19i-h19i)/(v19i+h19i);
@@ -361,8 +368,8 @@ float nasa_team2(float h6p9, float v6p9, float h7p3, float v7p3, float h11, floa
 
     } /*endif*/
     else {
-      //icecon = WEATHER;   /** Weather **/
-      icecon = lfweather(h6p9i, v6p9i, h7p3i, v7p3i, h11i, v11i);   /** Weather **/
+      icecon = WEATHER;   /** Weather **/
+      //icecon = lfweather(h6p9i, v6p9i, h7p3i, v7p3i, h11i, v11i);   /** Weather **/
     }
   }/* endif*/
   else {
@@ -378,11 +385,17 @@ float lfweather(double h6p9i, double v6p9i, double h7p3i, double v7p3i, double h
   float x = WEATHER;
   double f23, f4, f31, f69, f71;
 
+  // debug:
+  //x = 5.;
+  //return x;
+
   f23 = dr(h7p3i, v11i);
   f4  = dr(h6p9i, v11i);
   f31 = dr(v7p3i, v11i);
   f69 = v7p3i;
   f71 = v11i;
+  // debug: 
+  printf("wea %f %f %f %f %f\n",f23, f4, f31, f69, f71); fflush(stdout);
 
   if (f23 <= 0.273) {
   // non-ice branch
@@ -394,13 +407,14 @@ float lfweather(double h6p9i, double v6p9i, double h7p3i, double v7p3i, double h
     }
   }
   // if it is ice, give a value other than 0 or WEATHER
-  else if (f71 > 241.865 and f69 > 246.775) {
+  else if (f71 > 241.865 && f69 > 246.775) {
       x = 5;
   }
   else {
       x = WEATHER;
   }
 
+  //debug: printf("lfweather result %f\n",x);
 
   return x;
 }

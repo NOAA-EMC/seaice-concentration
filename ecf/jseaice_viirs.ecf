@@ -4,7 +4,7 @@
 #PBS -q %QUEUE%
 #PBS -A %PROJ%-%PROJENVIR%
 #PBS -l walltime=00:30:00
-#PBS -l place=vscatter,select=1:ncpus=18:mem=20GB
+#PBS -l place=vscatter,select=1:ncpus=24:mem=20GB
 #PBS -l debug=true
 
 export model=seaice_analysis
@@ -28,9 +28,28 @@ ${HOMEseaice_analysis}/jobs/JSEAICE_VIIRS
 %include <tail.h>
 %manual
 ######################################################################
-# Purpose: To execute the job that creates the ICE VIIRS Grids
+# Purpose: To execute the job that creates the ICE VIIRS Grids 
+#          Run every 6 hours and splice together the VIIRS 6-hourly files 
+#          and then to blend the VIIRS with the passive microwave analyses. 
 #
 ######################################################################
+ for $cyc == '00', run at 1105z -
+  hours='10 09 08 07 06 05'
+
+ for $cyc == '06', run at 1705z -
+  hours='16 15 14 13 12 11'
+
+ for $cyc == '12', run at 2305z -
+  hours='22 21 20 19 18 17'
+
+ for $cyc == '18', run at 0505z -
+  hours='04 03 02 01 00' and `23` with day=$PDYm1
+ 
+ VIIRS inputs - $DCOMROOT/$day/wgrdbul/IST/JRR-IceConcentration*_${inst}_s${day}${hh}*.nc
+                 where inst: j01 npp n21 
+
+ outputs - $COMOUT/viirs.$inst.$cyc.${day}$hh
+
 
 ######################################################################
 # Job specific troubleshooting instructions:

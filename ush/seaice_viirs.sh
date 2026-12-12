@@ -17,13 +17,14 @@ hh=$2
 inst=$3
 export PS4='$SECONDS + seaice_viirs.${inst}.${day}${hh}: '
 
-echo zzz entered exseaice_viirs
+echo zzz entered ush/seaice_viirs.sh
 
 export PYTHONPATH=$PYTHONPATH:$PACKAGEROOT/seaice_analysis.v4.5.2/sorc/mmablib/py
 if [ ! -d $PACKAGEROOT/seaice_analysis.v4.5.2/sorc/mmablib/py ] ; then
   echo could not find mmablib/py
   exit 1
 fi
+#export PYTHONPATH=$PYTHONPATH:$HOMEseaice_analysis/sorc/mmablib/py
 echo zzz prepared python
 
 $USHseaice_analysis/composite.py $DCOMROOT/$day/wgrdbul/IST/JRR-IceConcentration*_${inst}_s${day}${hh}*.nc \
@@ -35,4 +36,5 @@ fi
 
 cp -p viirs.$inst.$cyc.${day}$hh $COMOUT
 
+echo zzz done ush/seaice_viirs.sh
 echo " done with viirs.$inst.$cyc.${day}$hh processing, exiting...."
